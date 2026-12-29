@@ -2,7 +2,7 @@
 
 [工作约定](AGENTS.md) · [需求 FR](docs/PRD.md) · [架构](docs/ARCHITECTURE.md) · [界面](docs/DESIGN.md) · [实车用例 P](docs/tesla-pilot.md)
 
-**当前阶段：M0，目标预发布 `v0.1.0-alpha.1`。** 本地 `main` 已初始化。M0-01 至 M0-06 已通过本地验证，**M0-07 可部署验证版** 已完成本地交付文件，等待远端验收。维护者已在桌面预览中确认真实音乐出声、手动切歌和自然连续播放正常。尚未发布镜像或实车验证。
+**当前阶段：M0，目标预发布 `v0.1.0-alpha.1`。** 本地 `main` 已初始化。M0-01 至 M0-06 已通过本地验证，**M0-07 可部署验证版** 已通过双架构容器 CI，已获 GHCR 公开预发布授权，等待发布与部署验收。维护者已在桌面预览中确认真实音乐出声、手动切歌和自然连续播放正常。尚未发布镜像或实车验证。
 
 ## M0 · 先验证车机能否可靠连续听歌
 
@@ -110,11 +110,12 @@ source .local/env && make preview
 - `SC_DEMO=1 GOFLAGS=-p=1 make check`、`go test -count=1 -race ./...`、`go vet -tags embedui ./...`、`go mod verify` 通过。桌面 Chrome 使用静音样本验证 B 曲暂停刷新、无自动媒体请求、一次继续（界面绝对秒数差 ≤2 秒）、另开标签页恢复、原生定位、重置与解绑清理。注入拒播、缺少存储或部分控制、丢失暂停事件和剪贴板替身，验证降级、状态校准与报告字段。Go 测试以新客户端模拟重启，验证相同配置可恢复、不同配置或篡改样本不可恢复。
 - 可见演示额外验证：桌面 Chrome 真正切到另一标签页，隐藏期间三首短样本依次触发 `ended → playing → ended → playing → ended`，返回前队列已结束。演示截图 `web/test-results/demo/10-restored.png`、`11-timeline.png`、`12-background.png`。Playwright 默认强制页面焦点，预览与演示用版本相关的 CDP 会话关闭该模拟；升级 Playwright 时需复核。此检查不代表 Tesla 实车或真实声音位置通过。P05–P11 仍待实车验证。
 
-### M0-07 本地交付准备（未发布）
+### M0-07 双架构 CI 通过（未发布）
 
 - 已选个人公开源码仓库、Linux Compose 与宿主 Nginx / Caddy。见 [部署说明](README.md)、[镜像](Dockerfile)、[Compose](compose.yaml) 和 [交付工作流](.github/workflows/delivery.yml)。默认不发布。维护者已确认公开仓库 [zywang04/subsonic-car](https://github.com/zywang04/subsonic-car)、Apache-2.0 许可证和首次推送范围。确认镜像发布后才启用 `SC_PUBLISH=true`。
 - 已通过 `SC_DEMO=1 GOFLAGS=-p=1 make check`、`go test -count=1 -race ./...`、容器标签测试与 vet、`go mod verify`、`python3 -B -m unittest discover -s deploy`、actionlint v1.7.9、Compose YAML 静态检查。临时精简源码目录中使用本机工具链交叉编译出 Linux amd64 与 arm64 静态 ELF。另用一次性脚本复用 [smoke.py](deploy/smoke.py) 的 HTTPS 校验逻辑，在隔离目录中启动原生程序三次，验证配对、重启保留及撤销后重启仍失效。
-- 待远端验证：GitHub Actions 实跑、Compose 解析、两架构镜像构建和非 root 启动、只读根文件系统、健康检查与命名卷重建。首次发布后还需确认包公开、匿名拉取两架构并按摘要复测配对撤销；服务器实测反代、密钥挂载、音频及升级回退。本地未运行 Docker，原生检查不代替这些验收。
+- [GitHub Actions · be4ab9e](https://github.com/zywang04/subsonic-car/actions/runs/52461865156) 通过工程回归、Compose 解析、amd64 / arm64 原生镜像构建与容器测试：非 root、只读根文件系统、健康检查、临时 HTTPS 配对、保留命名卷重建及撤销后再重建。本机未运行 Docker。前两轮 CI 暴露刷新时序问题，测试现先确认 IndexedDB 提交再刷新，不保证立即刷新时未完成的写入不会丢失。
+- 发布及匿名检查按预期跳过。已授权发布 `v0.1.0-alpha.1`，发布后需确认包公开、匿名拉取两架构并按摘要复测配对撤销；服务器实测反代、密钥挂载、音频及升级回退。
 
 ### 历史检查
 
