@@ -1,0 +1,27 @@
+services:
+  player:
+    image: ${SC_IMAGE:?Set SC_IMAGE to a published image tag or digest}
+    restart: unless-stopped
+    stop_grace_period: 15s
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${SC_PORT:-18080}:8080"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the external HTTPS origin}
+      SUBSONIC_BASE_URL: ${SUBSONIC_BASE_URL:?Set the HTTPS music server base URL}
+      SUBSONIC_AUTH: apiKey
+      SUBSONIC_API_KEY_FILE: /run/secrets/navidrome_api_key
+      DATA_DIR: /data/state
+    volumes:
+      - sessions:/data
+      - type: bind
+        source: ./secrets/navidrome_api_key
+        target: /run/secrets/navidrome_api_key
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  sessions:

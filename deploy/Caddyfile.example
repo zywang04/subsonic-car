@@ -1,0 +1,10 @@
+# 宿主机 Caddy 2；DNS 指向该服务器，允许证书验证。不要启用请求访问日志。
+car.example.org {
+    reverse_proxy 127.0.0.1:18080 {
+        # 保留客户端断开时取消上游的行为，不使用负数 flush_interval。
+        flush_interval 50ms
+        transport http {
+            compression off
+        }
+    }
+}

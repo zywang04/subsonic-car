@@ -1,0 +1,21 @@
+# Deny by default: no .git, .local, env files, test output or local binaries.
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/subsonic-car/
+!cmd/subsonic-car/*.go
+!internal/
+!internal/*/
+!internal/*/*.go
+!web/
+!web/embed*.go
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/src/
+!web/src/**/*.ts
+!web/src/**/*.vue
+**/*_test.go

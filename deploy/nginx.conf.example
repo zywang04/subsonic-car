@@ -1,0 +1,24 @@
+# 放在宿主机 Nginx 的 http 上下文中，替换域名、证书和端口。
+server {
+    listen 443 ssl;
+    server_name car.example.org;
+    ssl_certificate     /path/to/fullchain.pem;
+    ssl_certificate_key /path/to/privkey.pem;
+    access_log off;
+    # Nginx 的错误日志也可能包含请求参数，本站不落盘。
+    error_log /dev/null;
+    location / {
+        proxy_pass http://127.0.0.1:18080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header Range $http_range;
+        proxy_set_header If-Range $http_if_range;
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_read_timeout 90s;
+        send_timeout 90s;
+    }
+}
