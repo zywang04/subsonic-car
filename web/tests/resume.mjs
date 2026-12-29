@@ -1,5 +1,26 @@
 import { expect } from '@playwright/test'
 
+// Reload can abort pending writes. A separate connection sees committed state only.
+function snapshot(page, count = false) {
+  return page.evaluate(count => new Promise((resolve, reject) => {
+    const open = indexedDB.open('subsonic-car-m0')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      try {
+        const store = db.transaction('samples').objectStore('samples')
+        const read = count ? store.count() : store.get('progress')
+        read.onerror = () => reject(read.error)
+        read.onsuccess = () => resolve(read.result)
+      } finally { db.close() }
+    }
+  }), count)
+}
+
+export async function expectEmptySnapshot(page) {
+  await expect.poll(() => snapshot(page, true)).toBe(0)
+}
+
 export async function exerciseResume(page, show) {
   const button = name => page.getByRole('button', { name, exact: true })
   const audio = page.locator('audio')
@@ -10,20 +31,7 @@ export async function exerciseResume(page, show) {
   await button('暂停').click()
   await button('播完停止').click()
   await expect(button('列表循环')).toHaveAttribute('aria-pressed', 'true')
-  // Reload can abort a pending IndexedDB transaction. Read from a separate
-  // connection so this test checks both persistence and subsequent restoration.
-  await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open('subsonic-car-m0')
-    open.onerror = () => reject(open.error)
-    open.onsuccess = () => {
-      const db = open.result
-      try {
-        const read = db.transaction('samples').objectStore('samples').get('progress')
-        read.onerror = () => reject(read.error)
-        read.onsuccess = () => resolve(read.result?.loop)
-      } finally { db.close() }
-    }
-  }))).toBe(true)
+  await expect.poll(() => snapshot(page)).toMatchObject({ index: 1, loop: true })
   const saved = await position.innerText()
   let requests = 0
   function observe(request) {
@@ -63,12 +71,14 @@ export async function exerciseResume(page, show) {
 
 export async function exerciseNativeResume(page) {
   const audio = page.locator('audio')
+  await expect.poll(async () => (await snapshot(page))?.position).toBeGreaterThanOrEqual(60)
   await page.reload()
   await expect(page.getByText('A · 上次播放')).toBeVisible()
   await page.getByRole('button', { name: '继续', exact: true }).click()
   await expect.poll(() => audio.evaluate(a => !a.paused && !a.muted && a.currentTime >= 60)).toBe(true)
   await page.getByRole('button', { name: '重置队列' }).click()
   await expect(page.getByRole('list', { name: '测试曲目' })).toHaveCount(0)
+  await expectEmptySnapshot(page)
   await page.reload()
   await expect(page.getByRole('button', { name: '检查音乐库' })).toBeEnabled()
   await expect(page.getByRole('list', { name: '测试曲目' })).toHaveCount(0)

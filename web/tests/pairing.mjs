@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium, expect } from '@playwright/test'
 import { exercisePlayer, exerciseEndings } from './player.mjs'
-import { exerciseResume, exerciseNativeResume } from './resume.mjs'
+import { exerciseResume, exerciseNativeResume, expectEmptySnapshot } from './resume.mjs'
 import { exerciseObservations, exerciseStorageFallback } from './observations.mjs'
 
 const [origin, pin] = process.argv.slice(2)
@@ -130,16 +130,7 @@ try {
   await page.getByRole('button', { name: '解绑本机' }).click()
   await page.getByRole('button', { name: '确认解绑' }).click()
   await expect(status).toContainText('已解除')
-  await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('subsonic-car-m0')
-    request.onerror = () => reject()
-    request.onsuccess = () => {
-      const db = request.result
-      const count = db.transaction('samples').objectStore('samples').count()
-      count.onsuccess = () => { db.close(); resolve(count.result) }
-      count.onerror = () => reject()
-    }
-  }))).toBe(0)
+  await expectEmptySnapshot(page)
   await show('06-logout', '本机解绑并清理测试曲目')
   await expect(tracks).toHaveCount(0)
   await expect(check).toHaveCount(0)
