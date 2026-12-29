@@ -9,6 +9,21 @@ export async function exerciseResume(page, show) {
   await expect(playing).toBeVisible()
   await button('暂停').click()
   await button('播完停止').click()
+  await expect(button('列表循环')).toHaveAttribute('aria-pressed', 'true')
+  // Reload can abort a pending IndexedDB transaction. Read from a separate
+  // connection so this test checks both persistence and subsequent restoration.
+  await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('subsonic-car-m0')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      try {
+        const read = db.transaction('samples').objectStore('samples').get('progress')
+        read.onerror = () => reject(read.error)
+        read.onsuccess = () => resolve(read.result?.loop)
+      } finally { db.close() }
+    }
+  }))).toBe(true)
   const saved = await position.innerText()
   let requests = 0
   function observe(request) {
